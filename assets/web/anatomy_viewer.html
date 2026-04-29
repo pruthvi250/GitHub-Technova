@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>3D Anatomy</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#060d18;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+
+/* Loading */
+#load{position:fixed;inset:0;background:#060d18;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:20px;transition:opacity .5s}
+#load.hide{opacity:0;pointer-events:none}
+.dna{display:flex;gap:6px;align-items:center}
+.dna span{width:6px;height:6px;border-radius:50%;background:#4fc3f7;animation:bounce .8s ease-in-out infinite}
+.dna span:nth-child(2){animation-delay:.15s;background:#81d4fa}
+.dna span:nth-child(3){animation-delay:.3s;background:#b3e5fc}
+.dna span:nth-child(4){animation-delay:.45s;background:#81d4fa}
+.dna span:nth-child(5){animation-delay:.6s;background:#4fc3f7}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+#load p{color:#4fc3f7;font-size:13px;letter-spacing:3px;text-transform:uppercase;font-weight:500}
+
+/* Tooltip */
+#tip{position:fixed;background:rgba(4,14,28,.92);color:#e8f4fd;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;pointer-events:none;display:none;z-index:200;border:1px solid rgba(79,195,247,.3);backdrop-filter:blur(8px);letter-spacing:.5px;white-space:nowrap}
+
+/* Pulse ring on tap */
+.pulse-ring{position:fixed;width:60px;height:60px;border-radius:50%;border:2px solid #4fc3f7;pointer-events:none;z-index:300;transform:translate(-50%,-50%) scale(0);animation:pulseRing .6s ease-out forwards}
+@keyframes pulseRing{0%{transform:translate(-50%,-50%) scale(0);opacity:1}100%{transform:translate(-50%,-50%) scale(2);opacity:0}}
+
+/* Info card */
+#card{position:fixed;bottom:0;left:0;right:0;background:linear-gradient(180deg,rgba(6,13,24,0) 0%,rgba(6,13,24,.98) 8%,#060d18 100%);padding:0 16px 24px;transform:translateY(100%);transition:transform .4s cubic-bezier(.34,1.56,.64,1);z-index:100}
+#card.show{transform:translateY(0)}
+.card-inner{background:rgba(14,22,38,.95);border:1px solid rgba(79,195,247,.2);border-radius:20px;padding:18px;backdrop-filter:blur(20px);box-shadow:0 -8px 40px rgba(79,195,247,.08)}
+.card-handle{width:36px;height:4px;background:rgba(79,195,247,.3);border-radius:2px;margin:0 auto 14px}
+.card-header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.card-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.card-title{font-size:17px;font-weight:700;color:#e8f4fd;letter-spacing:.3px}
+.card-sys{font-size:11px;color:#4fc3f7;font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-top:2px}
+.card-desc{font-size:13px;color:#7b9bb8;line-height:1.6;margin-bottom:14px}
+.syms-label{font-size:11px;color:#4fc3f7;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px}
+.syms-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.sym-chip{padding:5px 12px;background:rgba(79,195,247,.1);border:1px solid rgba(79,195,247,.25);border-radius:20px;font-size:12px;color:#81d4fa;font-weight:500}
+.assess-btn{width:100%;padding:14px;background:linear-gradient(135deg,#1565c0,#4fc3f7);border:none;border-radius:14px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s,box-shadow .15s;box-shadow:0 4px 20px rgba(79,195,247,.25)}
+.assess-btn:active{transform:scale(.97)}
+.close-btn{position:absolute;top:18px;right:18px;width:28px;height:28px;border-radius:50%;background:rgba(79,195,247,.1);border:1px solid rgba(79,195,247,.2);color:#7b9bb8;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+/* System pills */
+#syspills{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:flex;gap:6px;overflow-x:auto;z-index:50;background:linear-gradient(180deg,rgba(6,13,24,.9) 0%,transparent 100%);scrollbar-width:none}
+#syspills::-webkit-scrollbar{display:none}
+.pill{padding:6px 14px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;border:1px solid;transition:all .2s;white-space:nowrap;flex-shrink:0}
+.pill.active{color:#fff}
+.pill:not(.active){background:rgba(14,22,38,.8);color:#7b9bb8;border-color:rgba(79,195,247,.15)}
+
+/* Hint */
+#hint{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.5);padding:6px 16px;border-radius:20px;font-size:11px;color:rgba(255,255,255,.4);pointer-events:none;white-space:nowrap;transition:opacity .5s}
+#hint.hide{opacity:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load"><div class="dna"><span></span><span></span><span></span><span></span><span></span></div><p>Loading Anatomy</p></div>
+<div id="tip"></div>
+<div id="syspills"></div>
+<div id="card">
+  <div class="card-inner" style="position:relative">
+    <button class="close-btn" onclick="closeCard()">✕</button>
+    <div class="card-handle"></div>
+    <div class="card-header">
+      <div class="card-icon" id="cIcon"></div>
+      <div><div class="card-title" id="cTitle"></div><div class="card-sys" id="cSys"></div></div>
+    </div>
+    <div class="card-desc" id="cDesc"></div>
+    <div class="syms-label">Related Symptoms</div>
+    <div class="syms-wrap" id="cSyms"></div>
+    <button class="assess-btn" onclick="assess()">
+      <span>⚡</span><span>Analyse These Symptoms</span>
+    </button>
+  </div>
+</div>
+<div id="hint">Tap a body part · Drag to rotate · Pinch to zoom</div>
+</body>
+</html>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<script>
+// ── Anatomy database ──────────────────────────────────────────────────────────
+const DB = {
+  skull:      {sys:'skeleton',icon:'💀',label:'Skull',       desc:'Bony structure protecting the brain and forming the face.',syms:['headache','head injury','dizziness','facial pain']},
+  spine:      {sys:'skeleton',icon:'🦴',label:'Spine',       desc:'Column of 33 vertebrae protecting the spinal cord.',syms:['back pain','neck pain','sciatica','stiffness']},
+  ribcage:    {sys:'skeleton',icon:'🦴',label:'Rib Cage',    desc:'12 pairs of ribs protecting heart and lungs.',syms:['chest pain','rib pain','breathing difficulty']},
+  pelvis:     {sys:'skeleton',icon:'🦴',label:'Pelvis',      desc:'Basin-shaped bone connecting spine to lower limbs.',syms:['hip pain','pelvic pain','lower back pain']},
+  femur:      {sys:'skeleton',icon:'🦴',label:'Femur',       desc:'Longest and strongest bone in the human body.',syms:['thigh pain','hip pain','knee pain']},
+  tibia:      {sys:'skeleton',icon:'🦴',label:'Tibia',       desc:'Larger of the two lower leg bones.',syms:['shin pain','knee pain','ankle pain']},
+  humerus:    {sys:'skeleton',icon:'🦴',label:'Humerus',     desc:'Upper arm bone connecting shoulder to elbow.',syms:['arm pain','shoulder pain','elbow pain']},
+  heart:      {sys:'organs',  icon:'❤️',label:'Heart',       desc:'Muscular organ pumping ~5 L of blood per minute.',syms:['chest pain','palpitations','shortness of breath','fatigue']},
+  lungs:      {sys:'organs',  icon:'🫁',label:'Lungs',       desc:'Pair of spongy organs responsible for gas exchange.',syms:['cough','shortness of breath','chest tightness','wheezing']},
+  liver:      {sys:'organs',  icon:'🟤',label:'Liver',       desc:'Largest internal organ; detoxifies blood and produces bile.',syms:['abdominal pain','jaundice','nausea','fatigue']},
+  kidneys:    {sys:'organs',  icon:'🫘',label:'Kidneys',     desc:'Filter ~200 L of blood daily, producing urine.',syms:['back pain','flank pain','frequent urination','swelling']},
+  stomach:    {sys:'organs',  icon:'🟠',label:'Stomach',     desc:'Muscular sac that begins chemical digestion of food.',syms:['stomach pain','nausea','vomiting','bloating','heartburn']},
+  brain:      {sys:'organs',  icon:'🧠',label:'Brain',       desc:'Control center of the nervous system (~86 billion neurons).',syms:['headache','confusion','dizziness','seizure','memory loss']},
+  pectorals:  {sys:'muscles', icon:'💪',label:'Pectorals',   desc:'Pectoralis major — primary pushing muscle of the chest.',syms:['chest pain','shoulder pain','arm weakness']},
+  biceps:     {sys:'muscles', icon:'💪',label:'Biceps',      desc:'Biceps brachii — flexes elbow and supinates forearm.',syms:['arm pain','elbow pain','muscle weakness']},
+  triceps:    {sys:'muscles', icon:'💪',label:'Triceps',     desc:'Triceps brachii — extends the elbow joint.',syms:['arm pain','elbow pain','muscle strain']},
+  deltoids:   {sys:'muscles', icon:'💪',label:'Deltoids',    desc:'Three-headed shoulder muscle enabling arm abduction.',syms:['shoulder pain','arm weakness','rotator cuff pain']},
+  quadriceps: {sys:'muscles', icon:'🦵',label:'Quadriceps',  desc:'Four-muscle group on the front of the thigh.',syms:['knee pain','thigh pain','quad strain','weakness']},
+  hamstrings: {sys:'muscles', icon:'🦵',label:'Hamstrings',  desc:'Three muscles on the back of the thigh.',syms:['thigh pain','knee pain','hamstring strain','cramp']},
+  calves:     {sys:'muscles', icon:'🦵',label:'Calves',      desc:'Gastrocnemius and soleus — plantarflex the foot.',syms:['calf pain','cramp','achilles pain','swelling']},
+  abs:        {sys:'muscles', icon:'💪',label:'Abdominals',  desc:'Rectus abdominis — flexes the trunk.',syms:['abdominal pain','core weakness','hernia']},
+  aorta:      {sys:'arteries',icon:'🩸',label:'Aorta',       desc:'Largest artery; carries oxygenated blood from the heart.',syms:['chest pain','back pain','abdominal pain']},
+  carotid:    {sys:'arteries',icon:'🩸',label:'Carotid',     desc:'Supplies blood to the brain, neck and face.',syms:['neck pain','stroke symptoms','dizziness','headache']},
+  femoral_a:  {sys:'arteries',icon:'🩸',label:'Femoral Artery',desc:'Main artery supplying the lower limb.',syms:['leg pain','claudication','cold leg']},
+  vena_cava:  {sys:'veins',   icon:'🔵',label:'Vena Cava',   desc:'Largest vein; returns deoxygenated blood to the heart.',syms:['leg swelling','shortness of breath','fatigue']},
+  jugular:    {sys:'veins',   icon:'🔵',label:'Jugular Vein',desc:'Drains blood from the brain and face.',syms:['neck swelling','headache','pressure']},
+  femoral_v:  {sys:'veins',   icon:'🔵',label:'Femoral Vein',desc:'Main vein draining the lower limb.',syms:['leg swelling','DVT','varicose veins']},
+};
+
+const SYS_META = {
+  skeleton: {color:0xd4c5a0,hex:'#d4c5a0',label:'Skeleton'},
+  organs:   {color:0xf4a261,hex:'#f4a261',label:'Organs'},
+  muscles:  {color:0xe05c5c,hex:'#e05c5c',label:'Muscles'},
+  arteries: {color:0xee3333,hex:'#ee3333',label:'Arteries'},
+  veins:    {color:0x4a69bd,hex:'#4a69bd',label:'Veins'},
+};
+
+// ── Three.js setup ────────────────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.setClearColor(0x060d18);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x060d18,0.016);
+
+const camera = new THREE.PerspectiveCamera(42,1,0.1,200);
+camera.position.set(0,1.6,6.5);
+
+// Lights
+scene.add(new THREE.AmbientLight(0x334466,0.8));
+const sun = new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(4,8,5); sun.castShadow=true; scene.add(sun);
+const fill = new THREE.DirectionalLight(0x2244aa,0.5); fill.position.set(-4,2,-4); scene.add(fill);
+const rim = new THREE.DirectionalLight(0x00aaff,0.4); rim.position.set(0,0,-6); scene.add(rim);
+const bot = new THREE.DirectionalLight(0x112233,0.3); bot.position.set(0,-5,0); scene.add(bot);
+
+// Grid
+const grid = new THREE.GridHelper(12,24,0x0d1a2e,0x0d1a2e); grid.position.y=-1.08; scene.add(grid);
+
+// ── Orbit controls (manual) ───────────────────────────────────────────────────
+let drag=false,prevX=0,prevY=0,sph={t:0,p:1.1,r:6.5},pinchD=null;
+const tgt=new THREE.Vector3(0,1.6,0);
+function camUpdate(){
+  camera.position.set(
+    tgt.x+sph.r*Math.sin(sph.p)*Math.sin(sph.t),
+    tgt.y+sph.r*Math.cos(sph.p),
+    tgt.z+sph.r*Math.sin(sph.p)*Math.cos(sph.t));
+  camera.lookAt(tgt);
+}
+camUpdate();
+canvas.addEventListener('mousedown',e=>{drag=true;prevX=e.clientX;prevY=e.clientY});
+window.addEventListener('mouseup',()=>drag=false);
+window.addEventListener('mousemove',e=>{
+  if(!drag)return;
+  sph.t-=(e.clientX-prevX)*.008; sph.p=Math.max(.1,Math.min(Math.PI-.1,sph.p-(e.clientY-prevY)*.008));
+  prevX=e.clientX;prevY=e.clientY;camUpdate();
+});
+canvas.addEventListener('wheel',e=>{sph.r=Math.max(2,Math.min(14,sph.r+e.deltaY*.01));camUpdate();e.preventDefault();},{passive:false});
+canvas.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){drag=true;prevX=e.touches[0].clientX;prevY=e.touches[0].clientY;}
+  if(e.touches.length===2)pinchD=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+},{passive:true});
+canvas.addEventListener('touchend',()=>{drag=false;pinchD=null;});
+canvas.addEventListener('touchmove',e=>{
+  if(e.touches.length===1&&drag){
+    sph.t-=(e.touches[0].clientX-prevX)*.012; sph.p=Math.max(.1,Math.min(Math.PI-.1,sph.p-(e.touches[0].clientY-prevY)*.012));
+    prevX=e.touches[0].clientX;prevY=e.touches[0].clientY;camUpdate();
+  }
+  if(e.touches.length===2&&pinchD!==null){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    sph.r=Math.max(2,Math.min(14,sph.r-(d-pinchD)*.02));pinchD=d;camUpdate();
+  }
+},{passive:true});
+</script>
+<script>
+// ── Build anatomy model ───────────────────────────────────────────────────────
+const meshMap={}, sysGroups={}, origEmissive={};
+let selMeshes=[], curPart=null, hintHidden=false;
+
+Object.keys(SYS_META).forEach(s=>{const g=new THREE.Group();scene.add(g);sysGroups[s]=g;});
+
+function mat(id,opacity){
+  const c=SYS_META[DB[id].sys].color;
+  return new THREE.MeshPhongMaterial({color:c,transparent:true,opacity:opacity??0.88,shininess:50,side:THREE.DoubleSide,depthWrite:(opacity??0.88)>0.5});
+}
+function reg(id,mesh){
+  mesh.userData={id};mesh.castShadow=true;
+  sysGroups[DB[id].sys].add(mesh);
+  (meshMap[id]=meshMap[id]||[]).push(mesh);
+}
+function box(w,h,d){return new THREE.BoxGeometry(w,h,d,2,2,2);}
+function cyl(rt,rb,h,s=16){return new THREE.CylinderGeometry(rt,rb,h,s);}
+function sph2(r,w=24,h=16){return new THREE.SphereGeometry(r,w,h);}
+
+// SKELETON
+const skullMesh=new THREE.Mesh(sph2(.22,32,24),mat('skull')); skullMesh.position.set(0,3.05,0); reg('skull',skullMesh);
+const jawMesh=new THREE.Mesh(new THREE.BoxGeometry(.28,.1,.22),mat('skull')); jawMesh.position.set(0,2.78,.04); reg('skull',jawMesh);
+
+for(let i=0;i<18;i++){const v=new THREE.Mesh(new THREE.CylinderGeometry(.055,.065,.1,8),mat('spine'));v.position.set(0,2.6-i*.12,0);reg('spine',v);}
+
+// Ribcage hit meshes
+for(let i=0;i<12;i++){
+  const rw=.38+i*.015;
+  const h=new THREE.Mesh(new THREE.CylinderGeometry(rw,rw,.07,24,1,true),new THREE.MeshBasicMaterial({visible:false,side:THREE.DoubleSide}));
+  h.position.set(0,2.35-i*.1,0);h.userData={id:'ribcage'};sysGroups.skeleton.add(h);
+  (meshMap.ribcage=meshMap.ribcage||[]).push(h);
+  // visible rib line
+  const pts=[]; for(let a=0;a<=Math.PI;a+=.2)pts.push(new THREE.Vector3(Math.cos(a)*rw,0,Math.sin(a)*rw));
+  const geo=new THREE.BufferGeometry().setFromPoints(pts);
+  const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:SYS_META.skeleton.color,transparent:true,opacity:.6}));
+  line.position.set(0,2.35-i*.1,0);sysGroups.skeleton.add(line);
+}
+
+const pelM=new THREE.Mesh(new THREE.TorusGeometry(.28,.07,8,24,Math.PI*1.6),mat('pelvis'));
+pelM.rotation.x=Math.PI/2;pelM.position.set(0,1.18,0);reg('pelvis',pelM);
+
+[-1,1].forEach(s=>{
+  const hum=new THREE.Mesh(cyl(.055,.05,.55),mat('humerus'));hum.position.set(s*.52,2.3,0);hum.rotation.z=s*.22;reg('humerus',hum);
+  const rad=new THREE.Mesh(cyl(.04,.035,.48),mat('humerus'));rad.position.set(s*.62,1.72,0);rad.rotation.z=s*.15;reg('humerus',rad);
+  const hand=new THREE.Mesh(new THREE.BoxGeometry(.12,.08,.18),mat('humerus'));hand.position.set(s*.7,1.42,0);reg('humerus',hand);
+  const fem=new THREE.Mesh(cyl(.075,.065,.72),mat('femur'));fem.position.set(s*.16,.72,0);reg('femur',fem);
+  const tib=new THREE.Mesh(cyl(.055,.045,.65),mat('tibia'));tib.position.set(s*.16,0,0);reg('tibia',tib);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.12,.07,.26),mat('tibia'));foot.position.set(s*.16,-.38,.06);reg('tibia',foot);
+});
+
+// MUSCLES
+[-1,1].forEach(s=>{
+  const pec=new THREE.Mesh(new THREE.SphereGeometry(.18,16,12,0,Math.PI),mat('pectorals'));pec.scale.set(1,.55,.6);pec.position.set(s*.2,2.42,.12);reg('pectorals',pec);
+  const del=new THREE.Mesh(sph2(.13,12,10),mat('deltoids'));del.scale.set(.8,1,.8);del.position.set(s*.48,2.55,0);reg('deltoids',del);
+  const bic=new THREE.Mesh(cyl(.065,.055,.42,12),mat('biceps'));bic.position.set(s*.52,2.28,.04);bic.rotation.z=s*.22;reg('biceps',bic);
+  const tri=new THREE.Mesh(cyl(.06,.05,.42,12),mat('triceps'));tri.position.set(s*.52,2.28,-.04);tri.rotation.z=s*.22;reg('triceps',tri);
+  const quad=new THREE.Mesh(cyl(.1,.085,.62,12),mat('quadriceps'));quad.position.set(s*.16,.72,.04);reg('quadriceps',quad);
+  const ham=new THREE.Mesh(cyl(.09,.075,.62,12),mat('hamstrings'));ham.position.set(s*.16,.72,-.04);reg('hamstrings',ham);
+  const calf=new THREE.Mesh(cyl(.07,.05,.5,12),mat('calves'));calf.position.set(s*.16,0,-.02);reg('calves',calf);
+});
+for(let i=0;i<4;i++){[-1,1].forEach(s=>{const ab=new THREE.Mesh(new THREE.BoxGeometry(.1,.1,.08),mat('abs'));ab.position.set(s*.07,2.15-i*.18,.14);reg('abs',ab);});}
+
+// ORGANS
+const hg=new THREE.Group();sysGroups.organs.add(hg);
+const hm=mat('heart',.92);
+[{x:0,y:0,r:.13},{x:.06,y:.08,r:.1},{x:-.06,y:.08,r:.1}].forEach(o=>{
+  const m=new THREE.Mesh(sph2(o.r,16,12),hm);m.position.set(o.x,o.y,0);m.userData={id:'heart'};hg.add(m);(meshMap.heart=meshMap.heart||[]).push(m);
+});
+hg.position.set(-.06,2.38,.1);
+
+[-1,1].forEach(s=>{
+  const lung=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12,0,Math.PI*2,0,Math.PI*.7),mat('lungs',.78));
+  lung.scale.set(.7,1.2,.55);lung.position.set(s*.2,2.35,.02);reg('lungs',lung);
+});
+const liver=new THREE.Mesh(new THREE.SphereGeometry(.18,16,12,0,Math.PI*2,0,Math.PI*.6),mat('liver',.88));
+liver.scale.set(1.2,.6,.7);liver.position.set(.1,2,.08);reg('liver',liver);
+const stom=new THREE.Mesh(sph2(.1,12,10),mat('stomach',.82));stom.scale.set(1.1,.9,.8);stom.position.set(-.08,1.95,.1);reg('stomach',stom);
+[-1,1].forEach(s=>{const kid=new THREE.Mesh(sph2(.07,12,10),mat('kidneys',.88));kid.scale.set(.7,1,.6);kid.position.set(s*.18,1.88,-.06);reg('kidneys',kid);});
+const brain=new THREE.Mesh(sph2(.19,24,16),mat('brain',.88));brain.scale.set(1,.85,1.1);brain.position.set(0,3.06,0);reg('brain',brain);
+
+// ARTERIES
+const ao=new THREE.Mesh(cyl(.03,.025,1.1,10),mat('aorta',.92));ao.position.set(.04,2,.06);reg('aorta',ao);
+[-1,1].forEach(s=>{
+  const car=new THREE.Mesh(cyl(.018,.016,.5,8),mat('carotid',.88));car.position.set(s*.06,2.72,.04);reg('carotid',car);
+  const fa=new THREE.Mesh(cyl(.022,.018,.9,8),mat('femoral_a',.82));fa.position.set(s*.12,.6,.02);reg('femoral_a',fa);
+});
+
+// VEINS
+const vc=new THREE.Mesh(cyl(.028,.022,1.2,10),mat('vena_cava',.88));vc.position.set(-.04,2,-.04);reg('vena_cava',vc);
+[-1,1].forEach(s=>{
+  const jug=new THREE.Mesh(cyl(.016,.014,.5,8),mat('jugular',.82));jug.position.set(s*.08,2.72,-.02);reg('jugular',jug);
+  const fv=new THREE.Mesh(cyl(.02,.016,.9,8),mat('femoral_v',.78));fv.position.set(s*.14,.6,-.02);reg('femoral_v',fv);
+});
+
+// ── System pills ──────────────────────────────────────────────────────────────
+const sysVisible={skeleton:true,organs:true,muscles:true,arteries:true,veins:true};
+const pillsEl=document.getElementById('syspills');
+Object.entries(SYS_META).forEach(([id,m])=>{
+  const p=document.createElement('div');
+  p.className='pill active';
+  p.style.cssText=`background:${m.hex}22;border-color:${m.hex}55;color:${m.hex}`;
+  p.textContent=m.label;
+  p.onclick=()=>{
+    sysVisible[id]=!sysVisible[id];
+    sysGroups[id].visible=sysVisible[id];
+    p.classList.toggle('active',sysVisible[id]);
+    if(!sysVisible[id]){p.style.cssText='';} else {p.style.cssText=`background:${m.hex}22;border-color:${m.hex}55;color:${m.hex}`;}
+  };
+  pillsEl.appendChild(p);
+});
+</script>
+<script>
+// ── Raycaster & interaction ───────────────────────────────────────────────────
+const rc=new THREE.Raycaster(), m2=new THREE.Vector2();
+let touchSX=0,touchSY=0;
+
+function allMeshes(){
+  const out=[];
+  Object.values(sysGroups).forEach(g=>g.traverse(c=>{if(c.isMesh&&c.userData.id)out.push(c);}));
+  return out;
+}
+function hit(x,y){
+  const r=canvas.getBoundingClientRect();
+  m2.x=((x-r.left)/r.width)*2-1; m2.y=-((y-r.top)/r.height)*2+1;
+  rc.setFromCamera(m2,camera);
+  const hits=rc.intersectObjects(allMeshes(),false);
+  return hits.length?hits[0].object:null;
+}
+
+// Hover tooltip (desktop)
+canvas.addEventListener('mousemove',e=>{
+  const obj=hit(e.clientX,e.clientY);
+  const tip=document.getElementById('tip');
+  if(obj&&obj.userData.id){
+    const d=DB[obj.userData.id];
+    tip.style.display='block';tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY-10)+'px';
+    tip.textContent=d.label;canvas.style.cursor='pointer';
+  } else {tip.style.display='none';canvas.style.cursor='default';}
+});
+
+// Click (desktop)
+canvas.addEventListener('click',e=>{
+  if(Math.abs(e.clientX-prevX)<5&&Math.abs(e.clientY-prevY)<5){
+    const obj=hit(e.clientX,e.clientY);
+    if(obj&&obj.userData.id){spawnPulse(e.clientX,e.clientY);selectPart(obj.userData.id);}
+  }
+});
+
+// Touch tap
+canvas.addEventListener('touchstart',e=>{touchSX=e.touches[0].clientX;touchSY=e.touches[0].clientY;},{passive:true});
+canvas.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-touchSX,dy=e.changedTouches[0].clientY-touchSY;
+  if(Math.hypot(dx,dy)<10){
+    const obj=hit(e.changedTouches[0].clientX,e.changedTouches[0].clientY);
+    if(obj&&obj.userData.id){spawnPulse(e.changedTouches[0].clientX,e.changedTouches[0].clientY);selectPart(obj.userData.id);}
+  }
+},{passive:true});
+
+function spawnPulse(x,y){
+  const el=document.createElement('div');el.className='pulse-ring';
+  el.style.left=x+'px';el.style.top=y+'px';document.body.appendChild(el);
+  setTimeout(()=>el.remove(),700);
+}
+
+// ── Selection ─────────────────────────────────────────────────────────────────
+function selectPart(id){
+  if(!DB[id])return;
+  // Reset previous
+  selMeshes.forEach(m=>{if(origEmissive[m.uuid]!==undefined)m.material.emissive.setHex(origEmissive[m.uuid]);});
+  curPart=id;
+  selMeshes=meshMap[id]||[];
+  selMeshes.forEach(m=>{
+    origEmissive[m.uuid]=m.material.emissive.getHex();
+    m.material.emissive.setHex(0x224466);
+  });
+  showCard(id);
+  hideHint();
+  // Notify Flutter
+  if(window.AnatomyChannel) window.AnatomyChannel.postMessage(JSON.stringify({type:'select',id,syms:DB[id].syms}));
+}
+
+function showCard(id){
+  const d=DB[id];
+  document.getElementById('cIcon').textContent=d.icon;
+  document.getElementById('cTitle').textContent=d.label;
+  document.getElementById('cSys').textContent=SYS_META[d.sys].label;
+  document.getElementById('cDesc').textContent=d.desc;
+  const sw=document.getElementById('cSyms');
+  sw.innerHTML=d.syms.map(s=>`<span class="sym-chip">${s}</span>`).join('');
+  document.getElementById('card').classList.add('show');
+}
+
+function closeCard(){
+  document.getElementById('card').classList.remove('show');
+  selMeshes.forEach(m=>{if(origEmissive[m.uuid]!==undefined)m.material.emissive.setHex(origEmissive[m.uuid]);});
+  selMeshes=[];curPart=null;
+}
+
+function assess(){
+  if(!curPart)return;
+  const syms=DB[curPart].syms;
+  if(window.AnatomyChannel) window.AnatomyChannel.postMessage(JSON.stringify({type:'assess',id:curPart,syms}));
+}
+
+function hideHint(){
+  if(hintHidden)return;hintHidden=true;
+  document.getElementById('hint').classList.add('hide');
+}
+
+// ── Camera views ──────────────────────────────────────────────────────────────
+function setView(v){
+  const views={front:{t:0,p:1.1},back:{t:Math.PI,p:1.1},left:{t:-Math.PI/2,p:1.1},right:{t:Math.PI/2,p:1.1},top:{t:0,p:.15},iso:{t:.8,p:.9}};
+  const vv=views[v];if(!vv)return;
+  const t0=sph.t,p0=sph.p,s=performance.now();
+  (function step(now){
+    const prog=Math.min((now-s)/600,1),e=1-Math.pow(1-prog,3);
+    sph.t=t0+(vv.t-t0)*e;sph.p=p0+(vv.p-p0)*e;camUpdate();
+    if(prog<1)requestAnimationFrame(step);
+  })(s);
+}
+
+// ── Heartbeat ─────────────────────────────────────────────────────────────────
+let hb=0;
+function animHeart(){
+  hb+=.06;const s=1+Math.sin(hb)*.045;
+  if(meshMap.heart)meshMap.heart.forEach(m=>m.scale.setScalar(s));
+}
+
+// ── Resize ────────────────────────────────────────────────────────────────────
+function resize(){
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);resize();
+
+// ── Render loop ───────────────────────────────────────────────────────────────
+document.getElementById('load').classList.add('hide');
+setTimeout(()=>document.getElementById('load').remove(),600);
+
+function animate(){
+  requestAnimationFrame(animate);
+  animHeart();
+  renderer.render(scene,camera);
+}
+animate();
+</script>

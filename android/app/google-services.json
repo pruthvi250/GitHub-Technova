@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "507108324269",
+    "project_id": "technova-e4860",
+    "storage_bucket": "technova-e4860.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:507108324269:android:641cfc3d1d1f789814e724",
+        "android_client_info": {
+          "package_name": "com.example.technova"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "507108324269-lg2idfhsodajnkkumasm7haakvf0csnk.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.technova",
+            "certificate_hash": "021679b7de8d3ea4e9784e3e63eaac2382385866"
+          }
+        },
+        {
+          "client_id": "507108324269-llfl5druiide8t2m0p4mhl4r6uf2ouqk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEf2wd13Xfx8vgsrULw8jzlvyCS5tac74"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "507108324269-llfl5druiide8t2m0p4mhl4r6uf2ouqk.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
